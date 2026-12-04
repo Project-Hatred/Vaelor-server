@@ -5,6 +5,31 @@ from aiohttp import web
 
 clients = {}
 
+npcs = [
+    {"npc_id": "1", "x": 5,"y": 1.25, "z": 5},
+    {"npc_id": "2", "x": 10,"y": 1.25, "z": 10}
+]
+
+async def game_loop(_app):
+    tick_rate = 20
+    dt = 1 / tick_rate
+
+    try:
+        while True:
+            for npc in npcs:
+                npc["x"] += 1.0
+                if npc["x"] > 20:
+                    npc["x"] = 0
+
+                if clients:
+                    await broadcast({"type": "npc_move", "npc": npc})
+            await asyncio.sleep(dt)
+    except asyncio.CancelledError:
+        print("Игровой цикл остановлен.")
+
+async def start_background_tasks(app):
+  app["game_loop"] = asyncio.create_task(game_loop(app))
+
 async def websocket_handler(request):
     ws = web.WebSocketResponse()
     await ws.prepare(request)
@@ -14,6 +39,8 @@ async def websocket_handler(request):
     print(f"Игрок {player_id} подключился.")
 
     await ws.send_json({"type": "assign_id", "player_id": player_id})
+    for npc in npcs:
+      await ws.send_json({"type": "npc_spawn", "npc": npc})
 
     await broadcast({"type": "player_joined", "player_id": player_id})
 
@@ -37,6 +64,7 @@ async def broadcast(message):
 
 app = web.Application()
 app.router.add_get('/ws', websocket_handler)
+app.on_startup.append(start_background_tasks)
 
 if __name__ == '__main__':
     web.run_app(app, port=8080)
