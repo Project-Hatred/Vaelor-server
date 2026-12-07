@@ -2,9 +2,10 @@ import asyncio
 import json
 import uuid
 from aiohttp import web
-import math
 
 clients = {}
+
+tick = 0
 
 npcs = [
     {"npc_id": "1", "x": 5,"y": 1.25, "z": 5},
@@ -16,18 +17,20 @@ world_objects = {
 }
 
 async def game_loop(_app):
+    global tick
     tick_rate = 20
     dt = 1 / tick_rate
 
     try:
         while True:
+            tick += 1
             for npc in npcs:
                 npc["x"] += 1.0
                 if npc["x"] > 20:
                     npc["x"] = 0
 
                 if clients:
-                    await broadcast({"type": "npc_move", "npc": npc})
+                    await broadcast({"type": "npc_move", "tick": tick, "npc": npc})
             await asyncio.sleep(dt)
     except asyncio.CancelledError:
         print("Игровой цикл остановлен.")
@@ -82,8 +85,16 @@ async def broadcast(message):
         msg = json.dumps(message)
         await asyncio.gather(*(ws.send_str(msg) for ws in clients))
 
+
+async def login_handler(request):
+    data = await request.json()
+    if data["username"] == "fazzyt":
+        return web.json_response({"id": "1"}, status=200)
+    return web.json_response(status=404)
+
 app = web.Application()
 app.router.add_get('/ws', websocket_handler)
+app.router.add_post('/api/login', login_handler)
 app.on_startup.append(start_background_tasks)
 
 if __name__ == '__main__':
