@@ -1,15 +1,18 @@
 import asyncio
 import json
-import uuid
 from aiohttp import web
 
 clients = {}
 
 tick = 0
 
+players = {
+    "fazzyt": {"id": "1", "username": "fazzyt", "password": "1234"} # ну это один большой прикол )
+}
+
 npcs = [
-    {"npc_id": "1", "x": 5,"y": 1.25, "z": 5},
-    {"npc_id": "2", "x": 10,"y": 1.25, "z": 10}
+    {"npc_id": "npc_1", "x": 5,"y": 1.25, "z": 5},
+    {"npc_id": "npc_2", "x": 10,"y": 1.25, "z": 10}
 ]
 
 world_objects = {
@@ -39,18 +42,24 @@ async def start_background_tasks(app):
   app["game_loop"] = asyncio.create_task(game_loop(app))
 
 async def websocket_handler(request):
+
+    token = request.query.get("token")
+
+    valid_ids = {p["id"] for p in players.values()}
+    if not token or token not in valid_ids:
+        return web.Response(status=401, text="Unauthorized")
+
     ws = web.WebSocketResponse()
     await ws.prepare(request)
 
-    player_id = str(uuid.uuid4())[:8]
+    player_id = token
     clients[ws] = player_id
     print(f"Игрок {player_id} подключился.")
 
-    await ws.send_json({"type": "assign_id", "player_id": player_id})
     for npc in npcs:
       await ws.send_json({"type": "npc_spawn", "npc": npc})
 
-    await broadcast({"type": "player_joined", "player_id": player_id})
+    await broadcast({"type": "player_joined", "player_id": player_id}, exclude_ws=ws)
 
     try:
         async for msg in ws:
@@ -72,7 +81,9 @@ async def websocket_handler(request):
                         "object_id": obj_id,
                         "message": "Древний алтарь активируется. Вы чувствуете холод."
                     })
-                await broadcast(data)
+                    continue
+
+                await broadcast(data, exclude_ws=ws)
     finally:
         del clients[ws]
         print(f"Игрок {player_id} отключился.")
@@ -80,17 +91,31 @@ async def websocket_handler(request):
 
     return ws
 
-async def broadcast(message):
-    if clients:
-        msg = json.dumps(message)
-        await asyncio.gather(*(ws.send_str(msg) for ws in clients))
+async def broadcast(message, exclude_ws=None):
+  targets = [ws for ws in clients if ws != exclude_ws]
+  if targets:
+    msg = json.dumps(message)
+    await asyncio.gather(
+        *(ws.send_str(msg) for ws in targets), return_exceptions=True
+    )
 
 
+# мок потом переписать надо
 async def login_handler(request):
+  try:
     data = await request.json()
-    if data["username"] == "fazzyt":
-        return web.json_response({"id": "1"}, status=200)
-    return web.json_response(status=404)
+  except Exception:
+    return web.json_response({"error": "Invalid JSON"}, status=400)
+
+  username = data.get("username")
+  password = data.get("password")
+
+  player = players.get(username)
+  if player and player["password"] == password:
+    return web.json_response({"token": str(player["id"])}, status=200)
+
+  return web.json_response({"error": "Неверный логин или пароль"}, status=401)
+
 
 app = web.Application()
 app.router.add_get('/ws', websocket_handler)
