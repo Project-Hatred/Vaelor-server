@@ -7,12 +7,13 @@ clients = {}
 tick = 0
 
 players = {
-    "fazzyt": {"id": "1", "username": "fazzyt", "password": "1234"} # ну это один большой прикол )
+    "fazzyt": {"id": "1", "username": "fazzyt", "password": "1234"}, # ну это один большой прикол )
+    "test": {"id": "2", "username": "test", "password": "1234"}
 }
 
 npcs = [
     {"npc_id": "npc_1", "x": 5,"y": 1.25, "z": 5},
-    {"npc_id": "npc_2", "x": 10,"y": 1.25, "z": 10}
+    {"npc_id": "npc_2", "x": 10.0,"y": 1.25, "z": 10.0}
 ]
 
 world_objects = {
@@ -28,12 +29,14 @@ async def game_loop(_app):
         while True:
             tick += 1
             for npc in npcs:
-                npc["x"] += 1.0
-                if npc["x"] > 20:
-                    npc["x"] = 0
+                if npc["npc_id"] == "npc_1":
+                    npc["x"] += 1
+                    if npc["x"] >= 20:
+                        npc["x"] = 0
+                    break
 
-                if clients:
-                    await broadcast({"type": "npc_move", "tick": tick, "npc": npc})
+            if clients:
+                await broadcast({"type": "npc_move", "tick": tick, "npc": npc})
             await asyncio.sleep(dt)
     except asyncio.CancelledError:
         print("Игровой цикл остановлен.")
@@ -65,6 +68,7 @@ async def websocket_handler(request):
         async for msg in ws:
             if msg.type == web.WSMsgType.TEXT:
                 data = json.loads(msg.data)
+                print(data)
                 data["player_id"] = player_id
 
                 if data.get("type") == "interact_request":
