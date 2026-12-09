@@ -87,6 +87,18 @@ async def websocket_handler(request):
                     })
                     continue
 
+                if data.get("type") == "chat_message":
+                    player_id = data.get("player_id")
+                    text = data.get("text")
+
+                    if player_id == "1" and text.startswith("/spawn"):
+                        _, id, x, y, z = text.split()
+
+                        npc_data = {"npc_id": id, "x": float(x),"y": float(y), "z": float(z)}
+
+                        npcs.append(npc_data)
+                        await broadcast({"type": "npc_spawn", "npc": npc_data})
+
                 await broadcast(data, exclude_ws=ws)
     finally:
         del clients[ws]
