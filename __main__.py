@@ -1,3 +1,4 @@
+from sqlalchemy import false
 import asyncio
 import json
 from aiohttp import web
@@ -7,8 +8,8 @@ clients = {}
 tick = 0
 
 players = {
-    "fazzyt": {"id": "1", "username": "fazzyt", "password": "1234"}, # ну это один большой прикол )
-    "test": {"id": "2", "username": "test", "password": "1234"}
+    "fazzyt": {"id": "1", "username": "fazzyt", "password": "1234", "admin": True}, # ну это один большой прикол )
+    "test": {"id": "2", "username": "test", "password": "1234", "admin": False}
 }
 
 npcs = [
@@ -91,7 +92,9 @@ async def websocket_handler(request):
                     player_id = data.get("player_id")
                     text = data.get("text")
 
-                    if player_id == "1" and text.startswith("/spawn"):
+                    players_by_id = {p["id"]: p for p in players.values()}
+
+                    if players_by_id.get(player_id, {}).get("admin") and text.startswith("/spawn"):
                         _, id, x, y, z = text.split()
 
                         npc_data = {"npc_id": id, "x": float(x),"y": float(y), "z": float(z)}
