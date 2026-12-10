@@ -46,16 +46,16 @@ async def start_background_tasks(app):
 
 async def websocket_handler(request):
 
-    token = request.query.get("token")
+    auth = request.headers.get("Authorization")
 
     valid_ids = {p["id"] for p in players.values()}
-    if not token or token not in valid_ids:
+    if not auth or auth not in valid_ids:
         return web.Response(status=401, text="Unauthorized")
 
     ws = web.WebSocketResponse()
     await ws.prepare(request)
 
-    player_id = token
+    player_id = auth
     clients[ws] = player_id
     print(f"Игрок {player_id} подключился.")
 
