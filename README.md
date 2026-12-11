@@ -2,6 +2,6 @@
 soon
 
 ```
-uv sync
+uv sync --all-groups
 uv run vaelor-server
 ```
