@@ -18,9 +18,22 @@ players = {
 }
 
 npcs = [
-    {"npc_id": "npc_1", "x": 5, "y": 1.25, "z": 5},
+    {"npc_id": "npc_1", "x": -13, "y": 1.15, "z": 13},
     {"npc_id": "npc_2", "x": 10.0, "y": 1.25, "z": 10.0},
 ]
+
+npc_path = {
+    "npc_1": [
+        {"x": -13, "y": 1.15, "z": 13},
+        {"x": -7, "y": 1.15, "z": 13},
+        {"x": 0, "y": 1.15, "z": 13},
+        {"x": 2, "y": 1.15, "z": 7},
+        {"x": 5, "y": 1.15, "z": 2},
+        {"x": 0, "y": 1.15, "z": 2},
+        {"x": -7, "y": 1.15, "z": 5},
+        {"x": -13, "y": 1.15, "z": 13},
+    ]
+}
 
 world_objects = {"shrine_01": {"x": 0.615, "y": 1.045, "z": 0.415, "active": True}}
 
@@ -34,14 +47,27 @@ async def game_loop(_app):
         while True:
             tick += 1
             for npc in npcs:
-                if npc["npc_id"] == "npc_1":
-                    npc["x"] += 1
-                    if npc["x"] >= 20:
-                        npc["x"] = 0
-                    break
+                npc_id = npc["npc_id"]
+                path = npc_path.get(npc_id)
 
-            if clients:
-                await broadcast({"type": "npc_move", "tick": tick, "npc": npc})
+                if path and len(path) > 1:
+                    segment_index = tick % (len(path) - 1)
+                    start = path[segment_index]
+                    end = path[segment_index + 1]
+
+                    progress = (tick % 10) / 10.0  # 10 тиков на сегмент
+
+                    npc["x"] = start["x"] + (end["x"] - start["x"]) * progress
+                    npc["y"] = start["y"] + (end["y"] - start["y"]) * progress
+                    npc["z"] = start["z"] + (end["z"] - start["z"]) * progress
+
+                    if clients:
+                        await broadcast({
+                            "type": "npc_move",
+                            "tick": tick,
+                            "npc": npc
+                        })
+
             await asyncio.sleep(dt)
     except asyncio.CancelledError:
         print("Игровой цикл остановлен.")
